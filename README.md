@@ -1,35 +1,66 @@
 # GPU Cluster Qualification Agent
 
-An independent engineering project for repeatable GPU infrastructure assessment across cloud environments. The goal is to deploy controlled workloads, collect auditable system and training evidence, and compare platform suitability using NVIDIA technologies and distributed AI frameworks.
+**Reproducible infrastructure assessment for distributed transformer training.**
 
-**Status:** pre-integration planning and local scaffold; CUDA DDP worker draft is not GPU-validated. No cloud deployment, GPU benchmark, remote API connection, or performance result has been completed in this repository.
+This independent engineering project investigates how GPU topology, collective communication, training behavior and infrastructure economics change across NVIDIA GPU environments. The system is designed to coordinate infrastructure assessment through restricted agent tools while collecting deterministic, auditable evidence from Linux and PyTorch workers.
 
-## Engineering problem
+**Development status:** offline planning and diagnostics are implemented and tested. A CUDA/NCCL-backed DDP worker is implemented as a draft and awaits GPU validation. Provider provisioning, live MCP integration, FSDP2, multi-node execution and measured comparison reports are not yet complete.
 
-How do GPU topology, collective communication, model training behavior, and operating cost change between equally sized GPU configurations? Can an agent coordinate the evaluation reproducibly across environments, while retaining a verifiable record of its actions and measurements?
+## Engineering objectives
+
+- Compare homogeneous GPU configurations using **fixed work and effective global batch size** rather than unconstrained synthetic throughput.
+- Diagnose topology, CPU/NUMA placement, GPU memory pressure, collective behavior, and computation/communication tradeoffs.
+- Produce reproducible, versioned evidence with explicit measurement definitions, hardware/software provenance and known limitations.
+- Separate deterministic workload execution from agent-assisted orchestration; keep paid deployment, credentials and publication under operator control.
 
 ## Architecture
 
-- Controller: configuration validation, dry-run plans, execution state, bounded resource lifetimes, run identifiers and evidence manifest.
-- Linux worker: diagnostics and fixed benchmark commands inside isolated GPU environments.
-- Provider adapter: target Runpod Pods initially; a later multi-node cluster experiment uses the same worker and evidence contract.
-- Assessment adapter: optional external service, configured outside the repository; no backend implementation or credentials required to run the public tools.
-- Results: reviewed measurements, records of limitations, reproducible configuration and an approved comparative assessment.
+```mermaid
+flowchart TD
+    O["Operator: workload, platform and budget"] --> P["Implemented: comparison planner"]
+    P --> G{"Approval and constraints"}
+    G -.-> C["Planned: provider / MCP lifecycle adapter"]
+    C -.-> A["GPU environment A"]
+    C -.-> B["GPU environment B"]
+    A -.-> W["Draft: Linux diagnostics + DDP workers"]
+    B -.-> W
+    W -.-> E["Planned: artifact collection + verification"]
+    E -.-> X["Optional: authorized assessment adapter"]
+    E -.-> L["Local analysis"]
+    X -.-> R["Review and release"]
+    L -.-> R
+    R -.-> Q["Public, reviewed engineering evidence"]
+```
 
-The controller is designed to use a model or MCP tools for constrained orchestration, while commands, measurements and validation remain deterministic.
+Dashed edges denote planned integration or deployment flows. The offline planner, local diagnostic collector, and draft training worker do not provision cloud resources, contact an external assessment service, or publish results.
 
-## Run the local scaffold
+## Implementation status
 
-Requires Python 3.11+; no packages, GPU or cloud account needed.
+| Component | Status | Technical evidence |
+|---|---|---|
+| Comparison planner and resource limits | Implemented, offline-tested | [CLI](gpuqual/__main__.py), [configuration](configs/comparison.json), [tests](tests/test_scaffold.py) |
+| Linux and NVIDIA hardware diagnostics | Implemented, shell syntax-checked | [Inventory collector](worker/collect_inventory.sh) |
+| Causal transformer DDP training worker | Implemented, GPU validation pending | [Worker](worker/train_ddp.py), [training controls](worker/training_plan.py), [bring-up protocol](docs/ddp-worker.md) |
+| NCCL collective benchmarks and profiling | Planned | [Experiment protocol](docs/experiment-protocol.md) |
+| Runpod lifecycle and MCP adapters | Planned | [Runtime design](docs/agent-execution.md), [adapter contract](docs/endpoint-contract.md) |
+| Evidence verification and comparison reports | Planned | [Release criteria](docs/engineering-quality.md), [report template](docs/report-template.md) |
+
+No measured benchmark results or verified GPU configurations have been published. See [results](results/README.md) for the evidence boundary.
+
+## Reproduce the offline workflow
+
+Requires Python 3.11+; no third-party package, GPU, account or external API is needed.
 
 ```bash
+git clone https://github.com/anjoGF/gpu-cluster-qualification-agent.git
+cd gpu-cluster-qualification-agent
+python -m unittest discover -s tests -v
 python -m gpuqual plan --config configs/comparison.json
 python -m gpuqual demo --output local_runs/demo
 python -m gpuqual inspect local_runs/demo/manifest.json
-python -m unittest discover -s tests -v
 ```
 
-The demo is explicitly marked simulated and has no benchmark values. It cannot pass the publication gate.
+The demo is explicitly marked **simulated**. It contains no performance measurements and cannot pass the publication gate. The output directory is local and excluded from version control.
 
 On an authorized Linux GPU worker, collect private inventory:
 
@@ -37,33 +68,23 @@ On an authorized Linux GPU worker, collect private inventory:
 bash worker/collect_inventory.sh local_runs/inventory-001
 ```
 
-Raw inventory is not publication-ready. Review it privately; only explicitly approved artifacts go into `results/`.
+The [DDP worker bring-up guide](docs/ddp-worker.md) explains how to run an isolated CUDA smoke test and a controlled real-token experiment when a compatible GPU runtime is available. Raw data, logs, unreviewed results, and identifying metadata are not public evidence.
 
-## Documentation
+## Engineering documentation
 
-- [Architecture and trust boundaries](docs/architecture.md)
-- [Runtime agent design](docs/agent-execution.md)
-- [Development workstreams and review gates](docs/development-workflow.md)
-- [Experiment protocol](docs/experiment-protocol.md)
-- [DDP worker bring-up and measurement semantics](docs/ddp-worker.md)
-- [Endpoint integration contract](docs/endpoint-contract.md)
-- [Implementation milestones and launch runbook](docs/launch-plan.md)
-- [Publication and evidence checklist](docs/publication.md)
-- [Report template](docs/report-template.md)
+| Topic | Design artifact |
+|---|---|
+| Control plane and trust boundaries | [Architecture](docs/architecture.md), [ADR-0001](docs/adr/0001-external-service-boundary.md) |
+| Correctness of experimental comparisons | [Experiment protocol](docs/experiment-protocol.md), [ADR-0002](docs/adr/0002-fixed-work-comparisons.md) |
+| Agent tools, state transitions and recovery | [Runtime agent design](docs/agent-execution.md) |
+| Bring-up and measurement semantics | [DDP worker guide](docs/ddp-worker.md) |
+| Quality, reproducibility and evidence | [Engineering quality standard](docs/engineering-quality.md), [Publication checklist](docs/publication.md) |
+| Delivery and integration | [Launch plan](docs/launch-plan.md), [Development workstreams](docs/development-workflow.md), [Endpoint contract](docs/endpoint-contract.md) |
 
-## Planned technology stack
+## Technology scope
 
-Linux, Bash, Python, NVIDIA CUDA, NVIDIA NCCL Tests, PyTorch DDP/FSDP2, NVIDIA Nsight Systems, DCGM, and MCP. Megatron Core and multi-node Slurm experiments are subsequent work, not implemented features.
+Implemented: Python, Bash and draft PyTorch/NCCL DDP. Planned: NVIDIA CUDA/NCCL Tests, Nsight Systems, DCGM, FSDP2, Runpod/MCP, and advanced Megatron Core and Slurm experiments. Actual support depends on verified hardware and software capabilities.
 
-## References
-
-- [Runpod Pods](https://docs.runpod.io/pods/overview)
-- [Runpod Instant Clusters](https://docs.runpod.io/instant-clusters)
-- [Runpod MCP](https://docs.runpod.io/get-started/mcp-servers)
-- [NVIDIA NCCL Tests](https://github.com/NVIDIA/nccl-tests)
-- [PyTorch distributed tutorials](https://docs.pytorch.org/tutorials/distributed.html)
-- [NVIDIA Nsight Systems](https://docs.nvidia.com/nsight-systems/UserGuide/)
-- [NVIDIA DCGM Exporter](https://docs.nvidia.com/datacenter/cloud-native/gpu-telemetry/latest/dcgm-exporter.html)
-- [Model Context Protocol](https://modelcontextprotocol.io/)
+Reference documentation: [PyTorch distributed](https://docs.pytorch.org/tutorials/distributed.html), [NVIDIA NCCL Tests](https://github.com/NVIDIA/nccl-tests), [Nsight Systems](https://docs.nvidia.com/nsight-systems/UserGuide/), [Runpod Pods](https://docs.runpod.io/pods/overview), [Runpod Instant Clusters](https://docs.runpod.io/instant-clusters), [Runpod MCP](https://docs.runpod.io/get-started/mcp-servers), [Model Context Protocol](https://modelcontextprotocol.io/).
 
 License selection is pending owner approval. Third-party software and datasets retain their respective licenses.
