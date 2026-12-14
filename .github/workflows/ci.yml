@@ -1,0 +1,27 @@
+name: Offline checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Validate dry-run plan
+        run: python -m gpuqual plan --config configs/comparison.json
+      - name: Verify shell and training worker syntax
+        run: |
+          bash -n worker/collect_inventory.sh
+          python -m py_compile worker/train_ddp.py worker/training_plan.py
