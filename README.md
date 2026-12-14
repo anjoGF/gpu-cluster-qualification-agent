@@ -2,7 +2,7 @@
 
 An independent engineering project for repeatable GPU infrastructure assessment across cloud environments. The goal is to deploy controlled workloads, collect auditable system and training evidence, and compare platform suitability using NVIDIA technologies and distributed AI frameworks.
 
-**Status:** pre-integration planning and local scaffold. No cloud deployment, GPU benchmark, remote API connection, or performance result has been completed in this repository.
+**Status:** pre-integration planning and local scaffold; CUDA DDP worker draft is not GPU-validated. No cloud deployment, GPU benchmark, remote API connection, or performance result has been completed in this repository.
 
 ## Engineering problem
 
@@ -45,6 +45,7 @@ Raw inventory is not publication-ready. Review it privately; only explicitly app
 - [Runtime agent design](docs/agent-execution.md)
 - [Development workstreams and review gates](docs/development-workflow.md)
 - [Experiment protocol](docs/experiment-protocol.md)
+- [DDP worker bring-up and measurement semantics](docs/ddp-worker.md)
 - [Endpoint integration contract](docs/endpoint-contract.md)
 - [Implementation milestones and launch runbook](docs/launch-plan.md)
 - [Publication and evidence checklist](docs/publication.md)
