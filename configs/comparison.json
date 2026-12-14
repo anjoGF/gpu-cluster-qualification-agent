@@ -1,0 +1,11 @@
+{
+  "platform": "runpod",
+  "gpu_types": ["NVIDIA H100", "NVIDIA H200"],
+  "nodes_per_environment": 1,
+  "gpus_per_node": 2,
+  "max_minutes_per_environment": 30,
+  "max_total_gpu_hours": 2,
+  "repeats": 3,
+  "precision": "bf16",
+  "workload": "decoder-only-transformer"
+}
