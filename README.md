@@ -41,7 +41,7 @@ Dashed edges denote planned integration or deployment flows. The offline planner
 | Comparison planner and resource limits | Implemented, offline-tested | [CLI](gpuqual/__main__.py), [configuration](configs/comparison.json), [tests](tests/test_scaffold.py) |
 | Linux and NVIDIA hardware diagnostics | Implemented, shell syntax-checked | [Inventory collector](worker/collect_inventory.sh) |
 | Causal transformer DDP training worker | Implemented, GPU validation pending | [Worker](worker/train_ddp.py), [training controls](worker/training_plan.py), [bring-up protocol](docs/ddp-worker.md) |
-| NCCL collective benchmarks and profiling | Planned | [Experiment protocol](docs/experiment-protocol.md) |
+| NCCL collective benchmarks and profiling | Classic table parser implemented/offline fixture-tested; runtime and measurements planned | [Parser guide](docs/nccl-table.md), [tests](tests/test_nccl_evidence.py), [experiment protocol](docs/experiment-protocol.md) |
 | Runpod lifecycle and MCP adapters | Planned | [Runtime design](docs/agent-execution.md), [adapter contract](docs/endpoint-contract.md) |
 | Rank evidence consistency | Implemented, offline fixture-tested; no GPU validation or provenance certification | [Validator](gpuqual/evidence.py), [tests](tests/test_evidence.py) |
 | Full evidence verification and comparison reports | Planned | [Release criteria](docs/engineering-quality.md), [report template](docs/report-template.md) |

@@ -49,7 +49,7 @@ Daily work should produce a bounded tested commit when there is meaningful progr
 | --- | --- | --- |
 | Dec 16 | Rank consistency validator and persona roadmap (#2) | Local negative-path tests |
 | Dec 17 | Pin compatible GPU worker/container design (#1) | Build plan, compatibility matrix, offline lint/tests; no GPU |
-| Dec 18 | NCCL Tests parser and validated synthetic fixtures (#1) | Unit tests, units and correctness flags |
+| Dec 18 | NCCL Tests parser and validated synthetic fixtures (#1) | [Classic table parser](nccl-table.md) implemented/offline fixture-tested; no GPU execution |
 | Dec 19 | First-experiment readiness checklist (#5); pilot only if separately approved | Go/no-go, no measured result until execution |
 | Dec 20 | Lifecycle interface and fake create/status | No network; bounded requests |
 | Dec 21 | Fake teardown and failure recovery | Timeout, cleanup and retry tests |
