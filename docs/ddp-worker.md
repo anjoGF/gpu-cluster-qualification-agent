@@ -22,7 +22,7 @@ Run a 1-GPU reference only when a comparable 1-GPU configuration is available, t
 
 ## Evidence and review
 
-Each rank creates its own raw JSON file with measured step times, mean training loss, model metadata and peak CUDA allocation/reservation. The controller must later collect and verify all ranks from all nodes; the current scaffold has not implemented this collection or real-evidence validation. The aggregate tokens/s is based on fixed token count divided by the sum of per-step slowest-rank measured wall time; metric reductions are outside that measurement. Do not treat a short trajectory as validation loss or convergence. Include GPU host topology and measured actual costs separately. The worker does not provision, upload or publish anything.
+Each rank creates its own raw JSON file with measured step times, mean training loss, model metadata and peak CUDA allocation/reservation. The controller must later collect and verify all ranks from all nodes; the local rank validator now checks structural consistency of collected worker records, with offline fixtures only. Automated collection, source/run provenance, repeat-level aggregation and hardware validation are not yet implemented. See gpuqual/evidence.py and tests/test_evidence.py. No validator result is publication-eligible. The aggregate tokens/s is based on fixed token count divided by the sum of per-step slowest-rank measured wall time; metric reductions are outside that measurement. Do not treat a short trajectory as validation loss or convergence. Include GPU host topology and measured actual costs separately. The worker does not provision, upload or publish anything.
 
 ## Next validation
 
