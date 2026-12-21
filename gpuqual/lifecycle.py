@@ -1,6 +1,6 @@
 """Bounded local lifecycle fixtures; no provider calls or resource allocation."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import re
 from typing import Literal, Protocol
 
@@ -8,6 +8,11 @@ from typing import Literal, Protocol
 # Deliberately small fixture-domain limits, not provider limits or availability.
 _FIXTURE_GPU_TYPES = ("NVIDIA H100", "NVIDIA H200")
 _FIXTURE_ID = "mock-allocation-001"
+_MAX_CLEANUP_ATTEMPTS = 3
+CleanupOutcome = Literal["success", "timeout", "partial_failure"]
+FixtureState = Literal[
+    "mock_created", "mock_cleanup_pending", "mock_cleanup_exhausted", "mock_torn_down"
+]
 
 
 def _bounded_int(value: int, lower: int, upper: int, field: str) -> None:
@@ -49,7 +54,10 @@ class FixtureAllocation:
 
     fixture_id: str
     request: LifecycleRequest
-    state: Literal["mock_created"] = field(init=False, default="mock_created")
+    state: FixtureState = "mock_created"
+    elapsed_minutes: int = 0
+    cleanup_attempts: int = 0
+    last_cleanup_error: Literal["timeout", "partial_failure"] | None = None
     simulated: Literal[True] = field(init=False, default=True)
     provisioned: Literal[False] = field(init=False, default=False)
     publication_eligible: Literal[False] = field(init=False, default=False)
@@ -57,15 +65,21 @@ class FixtureAllocation:
 
 
 class FixtureLifecycle(Protocol):
-    """Local typed create/status boundary, not an actual provider API."""
+    """Local typed lifecycle boundary, not an actual provider API."""
 
     def create(self, request: LifecycleRequest) -> FixtureAllocation: ...
 
     def status(self, fixture_id: str) -> FixtureAllocation: ...
 
+    def advance_minutes(self, fixture_id: str, minutes: int) -> FixtureAllocation: ...
+
+    def teardown(
+        self, fixture_id: str, *, outcome: CleanupOutcome = "success"
+    ) -> FixtureAllocation: ...
+
 
 class FakeLifecycle:
-    """Single-record, in-memory simulation; no retries or teardown yet."""
+    """Single-record simulation with explicit clock and injected cleanup outcomes."""
 
     def __init__(self) -> None:
         self._allocation: FixtureAllocation | None = None
@@ -87,4 +101,49 @@ class FakeLifecycle:
             or fixture_id != self._allocation.fixture_id
         ):
             raise ValueError("unknown local fixture ID")
+        return self._allocation
+
+    def advance_minutes(self, fixture_id: str, minutes: int) -> FixtureAllocation:
+        """Advance simulated workload time, never a wall clock or provider timeout."""
+        record = self.status(fixture_id)
+        _bounded_int(minutes, 1, 60, "minutes")
+        if record.state != "mock_created":
+            raise ValueError("fixture is not accepting simulated workload time")
+        elapsed = min(record.elapsed_minutes + minutes, record.request.max_minutes)
+        state = (
+            "mock_cleanup_pending"
+            if elapsed == record.request.max_minutes
+            else "mock_created"
+        )
+        self._allocation = replace(record, elapsed_minutes=elapsed, state=state)
+        return self._allocation
+
+    def teardown(
+        self, fixture_id: str, *, outcome: CleanupOutcome = "success"
+    ) -> FixtureAllocation:
+        """Apply one injected cleanup outcome; successes are idempotent."""
+        record = self.status(fixture_id)
+        if type(outcome) is not str or outcome not in (
+            "success", "timeout", "partial_failure"
+        ):
+            raise ValueError("unsupported fixture cleanup outcome")
+        if record.state == "mock_torn_down":
+            return record
+        if record.state == "mock_cleanup_exhausted":
+            raise ValueError("fixture cleanup retry limit reached; manual review required")
+
+        attempts = record.cleanup_attempts + 1
+        if outcome == "success":
+            state = "mock_torn_down"
+            error = None
+        else:
+            state = (
+                "mock_cleanup_exhausted"
+                if attempts == _MAX_CLEANUP_ATTEMPTS
+                else "mock_cleanup_pending"
+            )
+            error = outcome
+        self._allocation = replace(
+            record, state=state, cleanup_attempts=attempts, last_cleanup_error=error
+        )
         return self._allocation

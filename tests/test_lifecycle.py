@@ -97,6 +97,103 @@ class LifecycleTests(unittest.TestCase):
                 adapter.create(obj)
         self.assertEqual(adapter.create(request()).state, "mock_created")
 
+    def test_explicit_simulated_deadline_requires_cleanup(self):
+        adapter = FakeLifecycle()
+        record = adapter.create(request(max_minutes=3))
+        before = adapter.advance_minutes(record.fixture_id, 2)
+        self.assertEqual((before.state, before.elapsed_minutes), ("mock_created", 2))
+        expired = adapter.advance_minutes(record.fixture_id, 1)
+        self.assertEqual((expired.state, expired.elapsed_minutes), ("mock_cleanup_pending", 3))
+        self.assertEqual(expired.cleanup_attempts, 0)
+        self.assertIsNone(expired.last_cleanup_error)
+        self.assertEqual(adapter.status(record.fixture_id), expired)
+        with self.assertRaises(ValueError):
+            adapter.advance_minutes(record.fixture_id, 1)
+        self.assertEqual(adapter.teardown(record.fixture_id).state, "mock_torn_down")
+
+    def test_clock_cannot_exceed_workload_cap(self):
+        adapter = FakeLifecycle()
+        record = adapter.create(request(max_minutes=1))
+        expired = adapter.advance_minutes(record.fixture_id, 60)
+        self.assertEqual((expired.state, expired.elapsed_minutes), ("mock_cleanup_pending", 1))
+
+    def test_invalid_clock_inputs_do_not_change_state(self):
+        adapter = FakeLifecycle()
+        record = adapter.create(request())
+        for minutes in (0, 61, -1, True, 1.5, "1", None):
+            with self.subTest(minutes=minutes), self.assertRaises(ValueError):
+                adapter.advance_minutes(record.fixture_id, minutes)
+            self.assertEqual(adapter.status(record.fixture_id), record)
+
+    def test_teardown_is_idempotent_and_retains_simulation_flags(self):
+        adapter = FakeLifecycle()
+        record = adapter.create(request())
+        done = adapter.teardown(record.fixture_id)
+        self.assertEqual((done.state, done.cleanup_attempts), ("mock_torn_down", 1))
+        self.assertEqual(adapter.status(record.fixture_id), done)
+        self.assertEqual(adapter.teardown(record.fixture_id), done)
+        self.assertEqual(adapter.teardown(record.fixture_id, outcome="timeout"), done)
+        self.assertEqual(record.state, "mock_created")
+        self.assertTrue(done.simulated)
+        self.assertFalse(done.provisioned)
+        self.assertFalse(done.publication_eligible)
+        self.assertIsNone(done.currency_cost)
+        with self.assertRaises(ValueError):
+            adapter.create(request())
+        with self.assertRaises(ValueError):
+            adapter.advance_minutes(record.fixture_id, 1)
+
+    def test_timeout_partial_failure_then_success_on_last_attempt(self):
+        adapter = FakeLifecycle()
+        record = adapter.create(request())
+        pending = adapter.teardown(record.fixture_id, outcome="timeout")
+        self.assertEqual((pending.state, pending.cleanup_attempts, pending.last_cleanup_error),
+                         ("mock_cleanup_pending", 1, "timeout"))
+        with self.assertRaises(ValueError):
+            adapter.advance_minutes(record.fixture_id, 1)
+        partial = adapter.teardown(record.fixture_id, outcome="partial_failure")
+        self.assertEqual((partial.state, partial.cleanup_attempts, partial.last_cleanup_error),
+                         ("mock_cleanup_pending", 2, "partial_failure"))
+        done = adapter.teardown(record.fixture_id)
+        self.assertEqual((done.state, done.cleanup_attempts, done.last_cleanup_error),
+                         ("mock_torn_down", 3, None))
+        self.assertEqual(adapter.status(record.fixture_id), done)
+
+    def test_failed_last_attempt_requires_manual_review(self):
+        adapter = FakeLifecycle()
+        record = adapter.create(request())
+        for attempt in range(1, 4):
+            failed = adapter.teardown(record.fixture_id, outcome="timeout")
+            self.assertEqual(failed.cleanup_attempts, attempt)
+        self.assertEqual(failed.state, "mock_cleanup_exhausted")
+        self.assertEqual(failed.last_cleanup_error, "timeout")
+        with self.assertRaisesRegex(ValueError, "retry limit reached"):
+            adapter.teardown(record.fixture_id)
+        with self.assertRaises(ValueError):
+            adapter.advance_minutes(record.fixture_id, 1)
+        with self.assertRaises(ValueError):
+            adapter.create(request())
+        self.assertEqual(adapter.status(record.fixture_id), failed)
+        self.assertFalse(failed.publication_eligible)
+
+    def test_invalid_outcomes_and_unknown_ids_do_not_consume_retry(self):
+        adapter = FakeLifecycle()
+        record = adapter.create(request())
+        for outcome in ("unknown", True, None, ["success"]):
+            with self.subTest(outcome=outcome), self.assertRaises(ValueError):
+                adapter.teardown(record.fixture_id, outcome=outcome)
+        for fixture_id in ("unknown", None):
+            with self.subTest(fixture_id=fixture_id), self.assertRaises(ValueError):
+                adapter.teardown(fixture_id)
+            with self.assertRaises(ValueError):
+                adapter.advance_minutes(fixture_id, 1)
+        self.assertEqual(adapter.status(record.fixture_id), record)
+        empty = FakeLifecycle()
+        with self.assertRaises(ValueError):
+            empty.teardown(record.fixture_id)
+        with self.assertRaises(ValueError):
+            empty.advance_minutes(record.fixture_id, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

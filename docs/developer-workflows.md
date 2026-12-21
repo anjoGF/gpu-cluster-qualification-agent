@@ -52,7 +52,7 @@ Daily work should produce a bounded tested commit when there is meaningful progr
 | Dec 18 | NCCL Tests parser and validated synthetic fixtures (#1) | [Classic table parser](nccl-table.md) implemented/offline fixture-tested; no GPU execution |
 | Dec 19 | First-experiment readiness checklist (#5); pilot only if separately approved | Go/no-go, no measured result until execution |
 | Dec 20 | Lifecycle interface and fake create/status (#3) | [Local single-record fixture](lifecycle-fixture.md); bounded inputs and negative-path tests, no network or provisioning |
-| Dec 21 | Fake teardown and failure recovery | Timeout, cleanup and retry tests |
+| Dec 21 | Fake teardown and failure recovery (#3) | [Virtual deadline and bounded cleanup](lifecycle-fixture.md) implemented/offline-tested; no real resource teardown |
 | Dec 22 | Source/config checksum manifest | Tamper and mismatch tests |
 | Dec 23 | Repeat-level aggregation | Unit tests, no publication |
 | Dec 24 | Provider-neutral assessment schema | Versioned request/result fixtures |
