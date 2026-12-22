@@ -44,6 +44,7 @@ Dashed edges denote planned integration or deployment flows. The offline planner
 | NCCL collective benchmarks and profiling | Classic table parser implemented/offline fixture-tested; runtime and measurements planned | [Parser guide](docs/nccl-table.md), [tests](tests/test_nccl_evidence.py), [experiment protocol](docs/experiment-protocol.md) |
 | Provider lifecycle and MCP adapters | Local fake create/status, virtual deadlines and bounded cleanup recovery implemented/offline-tested; real provider and MCP planned | [Lifecycle fixture](docs/lifecycle-fixture.md), [runtime design](docs/agent-execution.md) |
 | Rank evidence consistency | Implemented, offline fixture-tested; no GPU validation or provenance certification | [Validator](gpuqual/evidence.py), [tests](tests/test_evidence.py) |
+| Source/config fingerprints | Implemented, offline-tested; fixed byte scope, not execution provenance | [Manifest guide](docs/source-manifest.md), [tests](tests/test_source_manifest.py) |
 | Full evidence verification and comparison reports | Planned | [Release criteria](docs/engineering-quality.md), [report template](docs/report-template.md) |
 
 No measured benchmark results or verified GPU configurations have been published. See [results](results/README.md) for the evidence boundary.
